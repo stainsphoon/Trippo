@@ -21,16 +21,36 @@ export interface GooglePlaceInputProps {
   icon?: React.ReactNode;
   inputClassName?: string;
   onSelectDestination?: (item: DestinationSearchItem) => void;
+  onSubmit?: (query: string) => void;
 }
 
 export const POPULAR_DESTINATION_TAGS = [
-  { id: 'kr-jeonju', nameKo: '전주', nameEn: 'Jeonju', subKo: '전북특별자치도 · 대한민국', subEn: 'Jeonbuk · South Korea', type: 'city' as DestinationType },
-  { id: 'jp-tokyo', nameKo: '도쿄', nameEn: 'Tokyo', subKo: '도쿄도 · 일본', subEn: 'Tokyo Metropolis · Japan', type: 'city' as DestinationType },
-  { id: 'kr-jeju-island', nameKo: '제주도', nameEn: 'Jeju Island', subKo: '제주특별자치도 · 대한민국', subEn: 'Jeju Province · South Korea', type: 'island' as DestinationType },
-  { id: 'ph-boracay', nameKo: '보라카이', nameEn: 'Boracay', subKo: '아클란 · 필리핀', subEn: 'Aklan · Philippines', type: 'tourism_region' as DestinationType },
-  { id: 'fr-paris', nameKo: '파리', nameEn: 'Paris', subKo: '일드프랑스 · 프랑스', subEn: 'Île-de-France · France', type: 'city' as DestinationType },
-  { id: 'kr-seoul', nameKo: '서울', nameEn: 'Seoul', subKo: '서울특별시 · 대한민국', subEn: 'Seoul · South Korea', type: 'city' as DestinationType },
+  { id: 'kr-jeonju', nameKo: '전주', nameEn: 'Jeonju', subKo: '전북특별자치도 · 대한민국', subEn: 'Jeonbuk · South Korea', type: 'city' as DestinationType, lat: 35.8242238, lng: 127.1479532, countryCode: 'KR', timezoneId: 'Asia/Seoul' },
+  { id: 'jp-tokyo', nameKo: '도쿄', nameEn: 'Tokyo', subKo: '도쿄도 · 일본', subEn: 'Tokyo Metropolis · Japan', type: 'city' as DestinationType, lat: 35.6762, lng: 139.6503, countryCode: 'JP', timezoneId: 'Asia/Tokyo' },
+  { id: 'kr-jeju-island', nameKo: '제주도', nameEn: 'Jeju Island', subKo: '제주특별자치도 · 대한민국', subEn: 'Jeju Province · South Korea', type: 'island' as DestinationType, lat: 33.4996, lng: 126.5312, countryCode: 'KR', timezoneId: 'Asia/Seoul' },
+  { id: 'ph-boracay', nameKo: '보라카이', nameEn: 'Boracay', subKo: '아클란 · 필리핀', subEn: 'Aklan · Philippines', type: 'tourism_region' as DestinationType, lat: 11.9674, lng: 121.9248, countryCode: 'PH', timezoneId: 'Asia/Manila' },
+  { id: 'fr-paris', nameKo: '파리', nameEn: 'Paris', subKo: '일드프랑스 · 프랑스', subEn: 'Île-de-France · France', type: 'city' as DestinationType, lat: 48.8566, lng: 2.3522, countryCode: 'FR', timezoneId: 'Europe/Paris' },
+  { id: 'kr-seoul', nameKo: '서울', nameEn: 'Seoul', subKo: '서울특별시 · 대한민국', subEn: 'Seoul · South Korea', type: 'city' as DestinationType, lat: 37.5665, lng: 126.978, countryCode: 'KR', timezoneId: 'Asia/Seoul' },
 ];
+
+export const extractLatLng = (
+  item?: DestinationSearchItem | null
+): { lat: number; lng: number } | undefined => {
+  const loc: any = item?.location || item?.rawDestination?.location;
+  if (!loc) return undefined;
+  const lat = typeof loc.lat === 'number' ? loc.lat : loc.latitude;
+  const lng = typeof loc.lng === 'number' ? loc.lng : loc.longitude;
+  if (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    (lat !== 0 || lng !== 0)
+  ) {
+    return { lat, lng };
+  }
+  return undefined;
+};
 
 export const renderTypeIcon = (type?: DestinationType) => {
   switch (type) {
@@ -84,6 +104,15 @@ const DestinationGroupItemComponent: React.FC<DestinationGroupItemProps> = ({ gr
     type: rec.type,
     displayName: rec.label,
     secondaryText: isKo ? 'Trippo 추천 여행지' : 'Trippo Recommended',
+    names: rec.rawDestination?.names,
+    countryCode: rec.rawDestination?.hierarchy?.countryCode,
+    timezoneId: rec.rawDestination?.timezoneId,
+    location: rec.rawDestination?.location
+      ? {
+          latitude: rec.rawDestination.location.latitude,
+          longitude: rec.rawDestination.location.longitude,
+        }
+      : undefined,
     rawDestination: rec.rawDestination
   };
 
@@ -146,6 +175,15 @@ const DestinationGroupItemComponent: React.FC<DestinationGroupItemProps> = ({ gr
                 type: alt.type,
                 displayName: alt.label,
                 secondaryText: renderTypeLabel(alt.type, isKo),
+                names: alt.rawDestination?.names,
+                countryCode: alt.rawDestination?.hierarchy?.countryCode,
+                timezoneId: alt.rawDestination?.timezoneId,
+                location: alt.rawDestination?.location
+                  ? {
+                      latitude: alt.rawDestination.location.latitude,
+                      longitude: alt.rawDestination.location.longitude,
+                    }
+                  : undefined,
                 rawDestination: alt.rawDestination
               };
               return (
@@ -187,6 +225,7 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
   icon,
   inputClassName = '',
   onSelectDestination,
+  onSubmit,
 }) => {
   const [inputValue, setInputValue] = useState(value || '');
   const [isOpen, setIsOpen] = useState(false);
@@ -256,8 +295,11 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
   };
 
   useEffect(() => {
-    setInputValue(value || '');
-    inputValueRef.current = value || '';
+    const nextVal = value || '';
+    if (nextVal !== inputValueRef.current) {
+      setInputValue(nextVal);
+      inputValueRef.current = nextVal;
+    }
   }, [value]);
 
   useEffect(() => {
@@ -460,23 +502,99 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
     }, AUTOCOMPLETE_DEBOUNCE_MS);
   };
 
+  const findExactInternalMatch = (query: string): DestinationSearchItem | null => {
+    const trimmed = query.trim();
+    if (!trimmed || hasIncompleteJamo(trimmed)) return null;
+    const normalizedQuery = trimmed.toLowerCase().replace(/\s+/g, '');
+    const candidates = searchInternalDestinations(trimmed, 8, lang);
+    for (const candidate of candidates) {
+      const namesList = [
+        candidate.displayName,
+        candidate.names?.ko,
+        candidate.names?.en,
+        candidate.names?.local,
+        candidate.names?.displayKo,
+        candidate.names?.displayEn,
+        candidate.names?.officialKo,
+        candidate.names?.officialEn,
+        ...(candidate.rawDestination?.aliases?.ko || []),
+        ...(candidate.rawDestination?.aliases?.en || []),
+        ...(candidate.rawDestination?.aliases?.local || []),
+      ];
+      const matched = namesList.some(
+        (name) => !!name && name.trim().toLowerCase().replace(/\s+/g, '') === normalizedQuery
+      );
+      if (matched) return candidate;
+    }
+    return null;
+  };
+
+  const notifyParentForTypedValue = (val: string) => {
+    const exactMatch = findExactInternalMatch(val);
+    if (exactMatch) {
+      const coords = extractLatLng(exactMatch);
+      onChange(val, exactMatch.secondaryText || '', coords, exactMatch.destinationId || '', exactMatch);
+    } else {
+      onChange(val, '', undefined, '', null);
+    }
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     logTrace({ eventType: 'onChange', eventValue: val, nativeIsComposing: (e.nativeEvent as any).isComposing });
+    inputValueRef.current = val;
     setInputValue(val);
     setIsOpen(true);
 
-    const wasEmpty = !inputValue || inputValue.trim() === '';
-    const isEmpty = !val || val.trim() === '';
-
-    if (wasEmpty !== isEmpty || isEmpty) {
-      onChange(val, '', undefined, '', null);
-    }
-
+    notifyParentForTypedValue(val);
     triggerAutocompleteWithDebounce(val);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !isImeComposingRef.current && !(e.nativeEvent as any).isComposing) {
+      const maxIndex = items.length - 1;
+      if (isOpen && focusedIndex >= 0 && focusedIndex <= maxIndex) {
+        e.preventDefault();
+        const selected = items[focusedIndex];
+        if (selected.isGroup && selected.recommendedItem) {
+          const rec = selected.recommendedItem;
+          handleSelect({
+            source: rec.source,
+            destinationId: rec.destinationId,
+            externalId: rec.externalId,
+            type: rec.type,
+            displayName: rec.label,
+            secondaryText: renderTypeLabel(rec.type, isKo),
+            names: rec.rawDestination?.names,
+            countryCode: rec.rawDestination?.hierarchy?.countryCode,
+            timezoneId: rec.rawDestination?.timezoneId,
+            location: rec.rawDestination?.location
+              ? {
+                  latitude: rec.rawDestination.location.latitude,
+                  longitude: rec.rawDestination.location.longitude,
+                }
+              : undefined,
+            rawDestination: rec.rawDestination
+          });
+        } else {
+          handleSelect(selected);
+        }
+        return;
+      }
+
+      const querySnapshot = inputValueRef.current.trim();
+      if (querySnapshot && onSubmit) {
+        e.preventDefault();
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
+        }
+        setIsOpen(false);
+        onSubmit(querySnapshot);
+        return;
+      }
+    }
+
     if (!isOpen) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         setIsOpen(true);
@@ -496,30 +614,11 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
         setFocusedIndex((prev) => (prev <= 0 ? maxIndex : prev - 1));
         break;
       case 'Enter':
-        if (focusedIndex >= 0 && focusedIndex <= maxIndex) {
-          e.preventDefault();
-          const selected = items[focusedIndex];
-          if (selected.isGroup && selected.recommendedItem) {
-            handleSelect({
-              source: selected.recommendedItem.source,
-              destinationId: selected.recommendedItem.destinationId,
-              externalId: selected.recommendedItem.externalId,
-              type: selected.recommendedItem.type,
-              displayName: selected.recommendedItem.label,
-              secondaryText: renderTypeLabel(selected.recommendedItem.type, isKo),
-              rawDestination: selected.recommendedItem.rawDestination
-            });
-          } else {
-            handleSelect(selected);
-          }
-        } else {
-          if (debounceTimerRef.current) {
-            clearTimeout(debounceTimerRef.current);
-            debounceTimerRef.current = null;
-          }
-          const querySnapshot = inputValueRef.current.trim();
-          executeDestinationAutocomplete(querySnapshot);
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
         }
+        executeDestinationAutocomplete(inputValueRef.current.trim());
         break;
       case 'Escape':
         e.preventDefault();
@@ -539,16 +638,9 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
       }
     }
 
+    inputValueRef.current = item.displayName;
     setInputValue(item.displayName);
     setIsOpen(false);
-
-    try {
-      const updated = [item, ...recentSearches.filter((r) => r.displayName !== item.displayName)].slice(0, 5);
-      setRecentSearches(updated);
-      localStorage.setItem('trippo_recent_destinations', JSON.stringify(updated));
-    } catch (e) {
-      // Ignore
-    }
 
     if (item.source === 'external' && item.externalId) {
       resolvingExternalIdRef.current = item.externalId;
@@ -613,10 +705,18 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
           isResolving: false
         };
 
+        try {
+          const updated = [resolvedItem, ...recentSearches.filter((r) => r.displayName !== resolvedItem.displayName)].slice(0, 5);
+          setRecentSearches(updated);
+          localStorage.setItem('trippo_recent_destinations', JSON.stringify(updated));
+        } catch (e) {
+          // Ignore
+        }
+
         onChange(
           resolvedItem.displayName,
           resolvedItem.secondaryText,
-          resolvedItem.location,
+          extractLatLng(resolvedItem),
           resolvedItem.destinationId,
           resolvedItem
         );
@@ -639,8 +739,43 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
       }
     } else {
       resolvingExternalIdRef.current = null;
-      onChange(item.displayName, item.secondaryText, item.location, item.destinationId, item);
-      if (onSelectDestination) onSelectDestination(item);
+      let enrichedItem = item;
+      let latLng = extractLatLng(item);
+
+      if (!latLng) {
+        const internalMatches = searchInternalDestinations(item.displayName, 8, lang);
+        const match =
+          internalMatches.find((m) => item.destinationId && m.destinationId === item.destinationId) ||
+          internalMatches[0];
+        if (match) {
+          enrichedItem = {
+            ...match,
+            ...item,
+            location: item.location || match.location,
+            countryCode: item.countryCode || match.countryCode,
+            timezoneId: item.timezoneId || match.timezoneId,
+            rawDestination: item.rawDestination || match.rawDestination,
+          };
+          latLng = extractLatLng(enrichedItem);
+        }
+      }
+
+      try {
+        const updated = [enrichedItem, ...recentSearches.filter((r) => r.displayName !== enrichedItem.displayName)].slice(0, 5);
+        setRecentSearches(updated);
+        localStorage.setItem('trippo_recent_destinations', JSON.stringify(updated));
+      } catch (e) {
+        // Ignore
+      }
+
+      onChange(
+        enrichedItem.displayName,
+        enrichedItem.secondaryText,
+        latLng,
+        enrichedItem.destinationId || enrichedItem.externalId,
+        enrichedItem
+      );
+      if (onSelectDestination) onSelectDestination(enrichedItem);
     }
   };
 
@@ -648,24 +783,43 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
     const name = isKo ? tag.nameKo : tag.nameEn;
     const sub = isKo ? tag.subKo : tag.subEn;
 
-    const item: DestinationSearchItem = {
-      source: 'internal',
-      destinationId: tag.id,
-      type: tag.type,
-      displayName: name,
-      secondaryText: sub,
-      names: { ko: tag.nameKo, en: tag.nameEn },
-      countryCode: tag.id.startsWith('kr') ? 'KR' : tag.id.startsWith('jp') ? 'JP' : tag.id.startsWith('ph') ? 'PH' : 'FR',
-    };
+    const internalMatches = searchInternalDestinations(tag.nameKo, 8, lang);
+    const seedMatch = internalMatches.find((m) => m.destinationId === tag.id) || internalMatches[0];
+
+    const fallbackLoc = { latitude: tag.lat, longitude: tag.lng };
+    const item: DestinationSearchItem = seedMatch
+      ? {
+          ...seedMatch,
+          displayName: name,
+          secondaryText: seedMatch.secondaryText || sub,
+          location: seedMatch.location || fallbackLoc,
+          countryCode: seedMatch.countryCode || tag.countryCode,
+          timezoneId: seedMatch.timezoneId || tag.timezoneId,
+        }
+      : {
+          source: 'internal',
+          destinationId: tag.id,
+          type: tag.type,
+          displayName: name,
+          secondaryText: sub,
+          names: { ko: tag.nameKo, en: tag.nameEn },
+          countryCode: tag.countryCode,
+          timezoneId: tag.timezoneId,
+          location: fallbackLoc,
+        };
+
+    const latLng = extractLatLng(item) || { lat: tag.lat, lng: tag.lng };
 
     resolvingExternalIdRef.current = null;
+    inputValueRef.current = name;
     setInputValue(name);
     setIsOpen(false);
-    onChange(name, sub, undefined, tag.id, item);
+    onChange(name, item.secondaryText || sub, latLng, item.destinationId || tag.id, item);
     if (onSelectDestination) onSelectDestination(item);
   };
 
   const handleClear = () => {
+    inputValueRef.current = '';
     setInputValue('');
     setItems([]);
     setSearchState('idle');
@@ -700,8 +854,12 @@ export const GooglePlaceInput: React.FC<GooglePlaceInputProps> = ({
           onCompositionEnd={(e) => {
             setIsImeComposing(false);
             isImeComposingRef.current = false;
-            setInputValue(e.currentTarget.value);
-            logTrace({ eventType: 'onCompositionEnd', eventValue: e.currentTarget.value, nativeIsComposing: false });
+            const finalVal = e.currentTarget.value;
+            inputValueRef.current = finalVal;
+            setInputValue(finalVal);
+            notifyParentForTypedValue(finalVal);
+            triggerAutocompleteWithDebounce(finalVal);
+            logTrace({ eventType: 'onCompositionEnd', eventValue: finalVal, nativeIsComposing: false });
           }}
           onInput={(e) => {
             logTrace({ eventType: 'onInput', eventValue: e.currentTarget.value, nativeIsComposing: (e.nativeEvent as any).isComposing });

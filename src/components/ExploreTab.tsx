@@ -31,7 +31,9 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import GooglePlaceInput from './GooglePlaceInput';
+import GooglePlaceInput, { extractLatLng } from './GooglePlaceInput';
+import { destinationSearchRepository } from '../services/DestinationSearchRepository';
+import { searchInternalDestinations } from '../services/destinationSearchService';
 import { Language, translations } from '../utils/translations';
 import { calculateTripDuration } from '../services/reportEngine';
 import { getRatingConfig } from '../types/reportTypes';
@@ -108,10 +110,10 @@ const LOCAL_TRANS = {
 };
 
 const POPULAR_PLACES = [
-  { nameKo: '파리, 프랑스', nameEn: 'Paris, France', placeId: 'ChIJD7fiBh9u5kcRYJSMff9bFI8', lat: 48.8566, lng: 2.3522 },
-  { nameKo: '도쿄, 일본', nameEn: 'Tokyo, Japan', placeId: 'ChIJ8WG19t6LGGAR79WbAtuWvWc', lat: 35.6762, lng: 139.6503 },
-  { nameKo: '보라카이, 필리핀', nameEn: 'Boracay, Philippines', placeId: 'ChIJX0A-U_eLrjMRfAtR6P1Fh3s', lat: 11.9712, lng: 121.9248 },
-  { nameKo: '서울, 대한민국', nameEn: 'Seoul, South Korea', placeId: 'ChIJzctv9EJYezURgZTr9I9SgY0', lat: 37.5665, lng: 126.9780 }
+  { nameKo: '파리, 프랑스', nameEn: 'Paris, France', placeId: 'ChIJD7fiBh9u5kcRYJSMff9bFI8', lat: 48.8566, lng: 2.3522, countryCode: 'FR', timezoneId: 'Europe/Paris' },
+  { nameKo: '도쿄, 일본', nameEn: 'Tokyo, Japan', placeId: 'ChIJ8WG19t6LGGAR79WbAtuWvWc', lat: 35.6762, lng: 139.6503, countryCode: 'JP', timezoneId: 'Asia/Tokyo' },
+  { nameKo: '보라카이, 필리핀', nameEn: 'Boracay, Philippines', placeId: 'ChIJX0A-U_eLrjMRfAtR6P1Fh3s', lat: 11.9712, lng: 121.9248, countryCode: 'PH', timezoneId: 'Asia/Manila' },
+  { nameKo: '서울, 대한민국', nameEn: 'Seoul, South Korea', placeId: 'ChIJzctv9EJYezURgZTr9I9SgY0', lat: 37.5665, lng: 126.9780, countryCode: 'KR', timezoneId: 'Asia/Seoul' }
 ];
 
 interface CalendarDay {
@@ -1132,22 +1134,29 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
 
   const getNormalizedClientCountry = (addr: string, name: string) => {
     const str = `${addr || ''} ${name || ''}`.toLowerCase();
-    if (str.includes('korea') || str.includes('seoul') || str.includes('서울') || str.includes('한국') || str.includes('대한민국')) return 'KR';
-    if (str.includes('japan') || str.includes('tokyo') || str.includes('도쿄') || str.includes('일본')) return 'JP';
-    if (str.includes('united states') || str.includes('new york') || str.includes('뉴욕') || str.includes('미국') || str.includes('usa')) return 'US';
+    if (str.includes('korea') || str.includes('seoul') || str.includes('jeonju') || str.includes('jeju') || str.includes('busan') || str.includes('서울') || str.includes('전주') || str.includes('제주') || str.includes('부산') || str.includes('한국') || str.includes('대한민국')) return 'KR';
+    if (str.includes('japan') || str.includes('tokyo') || str.includes('osaka') || str.includes('fukuoka') || str.includes('sapporo') || str.includes('kyoto') || str.includes('okinawa') || str.includes('도쿄') || str.includes('오사카') || str.includes('후쿠오카') || str.includes('삿포로') || str.includes('교토') || str.includes('오키나와') || str.includes('긴자') || str.includes('일본')) return 'JP';
+    if (str.includes('philippines') || str.includes('boracay') || str.includes('cebu') || str.includes('manila') || str.includes('필리핀') || str.includes('보라카이') || str.includes('세부')) return 'PH';
+    if (str.includes('indonesia') || str.includes('bali') || str.includes('jakarta') || str.includes('인도네시아') || str.includes('발리')) return 'ID';
+    if (str.includes('united states') || str.includes('new york') || str.includes('los angeles') || str.includes('hawaii') || str.includes('뉴욕') || str.includes('하와이') || str.includes('미국') || str.includes('usa')) return 'US';
     if (str.includes('france') || str.includes('paris') || str.includes('파리') || str.includes('프랑스')) return 'FR';
     if (str.includes('united kingdom') || str.includes('london') || str.includes('런던') || str.includes('영국')) return 'GB';
-    if (str.includes('thailand') || str.includes('bangkok') || str.includes('방콕') || str.includes('태국')) return 'TH';
+    if (str.includes('thailand') || str.includes('bangkok') || str.includes('phuket') || str.includes('chiang mai') || str.includes('방콕') || str.includes('푸켓') || str.includes('치앙마이') || str.includes('태국')) return 'TH';
     if (str.includes('singapore') || str.includes('싱가포르') || str.includes('싱가폴')) return 'SG';
     if (str.includes('taiwan') || str.includes('taipei') || str.includes('대만') || str.includes('타이베이')) return 'TW';
     if (str.includes('hong kong') || str.includes('홍콩')) return 'HK';
-    if (str.includes('vietnam') || str.includes('hanoi') || str.includes('베트남')) return 'VN';
+    if (str.includes('vietnam') || str.includes('hanoi') || str.includes('danang') || str.includes('da nang') || str.includes('다낭') || str.includes('하노이') || str.includes('나트랑') || str.includes('푸꾸옥') || str.includes('베트남')) return 'VN';
+    if (str.includes('italy') || str.includes('rome') || str.includes('이탈리아') || str.includes('로마')) return 'IT';
+    if (str.includes('spain') || str.includes('barcelona') || str.includes('madrid') || str.includes('스페인') || str.includes('바르셀로나')) return 'ES';
+    if (str.includes('australia') || str.includes('sydney') || str.includes('호주') || str.includes('시드니')) return 'AU';
     return 'auto';
   };
 
   const tzMap: Record<string, string> = {
     KR: 'Asia/Seoul',
     JP: 'Asia/Tokyo',
+    PH: 'Asia/Manila',
+    ID: 'Asia/Makassar',
     US: 'America/New_York',
     FR: 'Europe/Paris',
     GB: 'Europe/London',
@@ -1155,7 +1164,10 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
     SG: 'Asia/Singapore',
     TW: 'Asia/Taipei',
     HK: 'Asia/Hong_Kong',
-    VN: 'Asia/Ho_Chi_Minh'
+    VN: 'Asia/Ho_Chi_Minh',
+    IT: 'Europe/Rome',
+    ES: 'Europe/Madrid',
+    AU: 'Australia/Sydney'
   };
 
   const triggerSearchWithResolved = async (
@@ -1188,9 +1200,11 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
 
     let safeLat = 37.5665;
     let safeLng = 126.9780;
-    if (latLngVal && typeof latLngVal.lat === 'number' && typeof latLngVal.lng === 'number' && !isNaN(latLngVal.lat) && !isNaN(latLngVal.lng) && (latLngVal.lat !== 0 || latLngVal.lng !== 0)) {
-      safeLat = latLngVal.lat;
-      safeLng = latLngVal.lng;
+    const rawLat = typeof latLngVal?.lat === 'number' ? latLngVal.lat : (latLngVal as any)?.latitude;
+    const rawLng = typeof latLngVal?.lng === 'number' ? latLngVal.lng : (latLngVal as any)?.longitude;
+    if (typeof rawLat === 'number' && typeof rawLng === 'number' && !isNaN(rawLat) && !isNaN(rawLng) && (rawLat !== 0 || rawLng !== 0)) {
+      safeLat = rawLat;
+      safeLng = rawLng;
     } else {
       const popMatch = POPULAR_PLACES.find(p => p.placeId === safePlaceId || p.nameEn.toLowerCase().includes(safeName.toLowerCase()) || p.nameKo.includes(safeName));
       if (popMatch) {
@@ -1296,8 +1310,38 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
     }
   };
 
-  const handleSearch = async (force: boolean = false, forceWeather: boolean = false) => {
-    if (!destName.trim()) {
+  const unwrapSearchItem = (item: DestinationSearchItem): DestinationSearchItem => {
+    if (item.isGroup && item.recommendedItem) {
+      const rec = item.recommendedItem;
+      return {
+        source: rec.source,
+        destinationId: rec.destinationId,
+        externalId: rec.externalId,
+        type: rec.type,
+        displayName: rec.label,
+        secondaryText:
+          rec.rawDestination?.hierarchy?.countryNameKo ||
+          rec.rawDestination?.hierarchy?.countryNameEn ||
+          item.secondaryText ||
+          '',
+        names: rec.rawDestination?.names,
+        countryCode: rec.rawDestination?.hierarchy?.countryCode,
+        timezoneId: rec.rawDestination?.timezoneId,
+        location: rec.rawDestination?.location
+          ? {
+              latitude: rec.rawDestination.location.latitude,
+              longitude: rec.rawDestination.location.longitude,
+            }
+          : undefined,
+        rawDestination: rec.rawDestination,
+      };
+    }
+    return item;
+  };
+
+  const handleSearch = async (force: boolean = false, forceWeather: boolean = false, overrideQuery?: string) => {
+    const query = (overrideQuery !== undefined ? overrideQuery : destName).trim();
+    if (!query) {
       setValidationErrors(prev => ({ ...prev, destName: true }));
       return;
     }
@@ -1312,19 +1356,248 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
     const controller = new AbortController();
     activeAbortControllerRef.current = controller;
 
-    // A. Check if destination is fully selected and resolved
-    if (destPlaceId && destLatLng) {
-      // Already fully resolved! Proceed directly.
-      const countryCodeClean = getNormalizedClientCountry(destAddress, destName);
-      const tzClean = tzMap[countryCodeClean] || 'UTC';
-      await triggerSearchWithResolved(destName, destAddress, destLatLng, destPlaceId, countryCodeClean, tzClean, force, forceWeather);
-    } else {
-      // Must select from the autocomplete list!
+    // A. Check if destination is already selected and has valid coordinates
+    const effectiveLatLng =
+      overrideQuery === undefined
+        ? (destLatLng || extractLatLng(selectedDestination))
+        : (query === destName.trim() ? (destLatLng || extractLatLng(selectedDestination)) : undefined);
+    const effectivePlaceId =
+      destPlaceId || selectedDestination?.destinationId || selectedDestination?.externalId || '';
+
+    if (effectivePlaceId && effectiveLatLng) {
+      const countryCodeClean =
+        selectedDestination?.countryCode ||
+        selectedDestination?.rawDestination?.hierarchy?.countryCode ||
+        getNormalizedClientCountry(destAddress, query);
+      const tzClean =
+        selectedDestination?.timezoneId ||
+        selectedDestination?.rawDestination?.timezoneId ||
+        tzMap[countryCodeClean] ||
+        'UTC';
+      await triggerSearchWithResolved(
+        query,
+        destAddress || selectedDestination?.secondaryText || query,
+        effectiveLatLng,
+        effectivePlaceId,
+        countryCodeClean,
+        tzClean,
+        force,
+        forceWeather
+      );
+      return;
+    }
+
+    // B. Free-text or partial selection: automatically recognize and resolve the destination
+    setAnalysisStage('resolving_destination');
+    try {
+      const normalizedQuery = query.toLowerCase().replace(/\s+/g, '');
+
+      // 1. Try autocomplete repository (internal seed/Firestore + external Google Places)
+      let rawItems: DestinationSearchItem[] = [];
+      try {
+        const autoRes = await destinationSearchRepository.autocomplete(
+          query,
+          language,
+          8,
+          false,
+          true,
+          controller.signal
+        );
+        rawItems = autoRes?.items || [];
+      } catch (autoErr: any) {
+        if (autoErr?.name === 'AbortError') return;
+        rawItems = [];
+      }
+
+      if (rawItems.length === 0) {
+        rawItems = searchInternalDestinations(query, 8, language);
+      }
+
+      // Flatten grouped items while keeping recommendedItem first
+      const candidates: DestinationSearchItem[] = [];
+      for (const raw of rawItems) {
+        candidates.push(unwrapSearchItem(raw));
+        if (raw.isGroup && raw.alternatives) {
+          for (const alt of raw.alternatives) {
+            candidates.push({
+              source: alt.source,
+              destinationId: alt.destinationId,
+              externalId: alt.externalId,
+              type: alt.type,
+              displayName: alt.label,
+              secondaryText:
+                alt.rawDestination?.hierarchy?.countryNameKo ||
+                alt.rawDestination?.hierarchy?.countryNameEn ||
+                '',
+              names: alt.rawDestination?.names,
+              countryCode: alt.rawDestination?.hierarchy?.countryCode,
+              timezoneId: alt.rawDestination?.timezoneId,
+              location: alt.rawDestination?.location
+                ? {
+                    latitude: alt.rawDestination.location.latitude,
+                    longitude: alt.rawDestination.location.longitude,
+                  }
+                : undefined,
+              rawDestination: alt.rawDestination,
+            });
+          }
+        }
+      }
+
+      // Prefer exact name/alias match, otherwise use top ranked candidate
+      const exactCandidate = candidates.find((c) => {
+        const namesList = [
+          c.displayName,
+          c.names?.ko,
+          c.names?.en,
+          c.names?.local,
+          ...(c.rawDestination?.aliases?.ko || []),
+          ...(c.rawDestination?.aliases?.en || []),
+        ];
+        return namesList.some(
+          (n) => !!n && n.trim().toLowerCase().replace(/\s+/g, '') === normalizedQuery
+        );
+      });
+
+      let chosen = exactCandidate || candidates[0] || null;
+
+      // Fallback to POPULAR_PLACES substring match if autocomplete returned nothing
+      if (!chosen) {
+        const popMatch = POPULAR_PLACES.find((p) => {
+          const koShort = p.nameKo.split(',')[0].trim().toLowerCase();
+          const enShort = p.nameEn.split(',')[0].trim().toLowerCase();
+          return (
+            p.nameKo.toLowerCase().replace(/\s+/g, '') === normalizedQuery ||
+            p.nameEn.toLowerCase().replace(/\s+/g, '') === normalizedQuery ||
+            koShort === normalizedQuery ||
+            enShort === normalizedQuery ||
+            normalizedQuery.includes(koShort) ||
+            normalizedQuery.includes(enShort)
+          );
+        });
+        if (popMatch) {
+          const dispName = language === 'ko' ? popMatch.nameKo : popMatch.nameEn;
+          const address = (language === 'ko' ? popMatch.nameKo : popMatch.nameEn).split(',')[1]?.trim() || '';
+          chosen = {
+            source: 'internal',
+            destinationId: popMatch.placeId,
+            type: 'city',
+            displayName: dispName,
+            secondaryText: address,
+            names: { ko: popMatch.nameKo, en: popMatch.nameEn },
+            countryCode: popMatch.countryCode,
+            timezoneId: popMatch.timezoneId,
+            location: { latitude: popMatch.lat, longitude: popMatch.lng },
+          };
+        }
+      }
+
+      if (!chosen) {
+        setSearchError(
+          language === 'ko'
+            ? `입력하신 “${query}” 지역을 찾지 못했습니다. 도시나 지역 이름을 다시 확인해 주세요.`
+            : `Could not find "${query}". Please check the city or region name and try again.`
+        );
+        setAnalysisStage('error');
+        setIsAnalyzing(false);
+        return;
+      }
+
+      // If external Google Place candidate, resolve its full details/coordinates
+      if (chosen.source === 'external' && chosen.externalId) {
+        const resolved = await destinationSearchRepository.resolve(chosen.externalId, language, query);
+        const secondaryParts = [
+          language === 'ko' ? resolved.hierarchy.admin1NameKo || resolved.hierarchy.admin1NameEn : resolved.hierarchy.admin1NameEn || resolved.hierarchy.admin1NameKo,
+          language === 'ko' ? resolved.hierarchy.countryNameKo || resolved.hierarchy.countryNameEn : resolved.hierarchy.countryNameEn || resolved.hierarchy.countryNameKo,
+        ].filter(Boolean);
+        chosen = {
+          source: 'internal',
+          destinationId: resolved.id,
+          type: resolved.type,
+          displayName: language === 'ko' ? resolved.names.ko : resolved.names.en,
+          secondaryText: secondaryParts.join(' · ') || chosen.secondaryText || '',
+          names: resolved.names,
+          countryCode: resolved.hierarchy.countryCode,
+          timezoneId: resolved.timezoneId,
+          location: resolved.location,
+          rawDestination: resolved,
+        };
+      }
+
+      // Ensure internal candidate has coordinates
+      let resolvedLatLng = extractLatLng(chosen);
+      if (!resolvedLatLng) {
+        const internalLookup = searchInternalDestinations(chosen.displayName || query, 5, language);
+        const match =
+          internalLookup.find((m) => chosen?.destinationId && m.destinationId === chosen.destinationId) ||
+          internalLookup[0];
+        if (match) {
+          chosen = {
+            ...match,
+            ...chosen,
+            location: chosen.location || match.location,
+            countryCode: chosen.countryCode || match.countryCode,
+            timezoneId: chosen.timezoneId || match.timezoneId,
+            rawDestination: chosen.rawDestination || match.rawDestination,
+          };
+          resolvedLatLng = extractLatLng(chosen);
+        }
+      }
+
+      if (!resolvedLatLng) {
+        setSearchError(
+          language === 'ko'
+            ? `“${query}”의 위치 정보를 확인하지 못했습니다. 검색 목록에서 다시 선택해 주세요.`
+            : `Could not resolve coordinates for "${query}". Please select from the suggestions.`
+        );
+        setAnalysisStage('error');
+        setIsAnalyzing(false);
+        return;
+      }
+
+      const resolvedName = chosen.displayName || query;
+      const resolvedAddr =
+        chosen.secondaryText ||
+        (language === 'ko'
+          ? chosen.rawDestination?.hierarchy?.countryNameKo
+          : chosen.rawDestination?.hierarchy?.countryNameEn) ||
+        resolvedName;
+      const resolvedPlaceId = chosen.destinationId || chosen.externalId || `place_${resolvedName.replace(/\s+/g, '_')}`;
+      const resolvedCountryCode =
+        chosen.countryCode ||
+        chosen.rawDestination?.hierarchy?.countryCode ||
+        getNormalizedClientCountry(resolvedAddr, resolvedName);
+      const resolvedTimezone =
+        chosen.timezoneId ||
+        chosen.rawDestination?.timezoneId ||
+        tzMap[resolvedCountryCode] ||
+        'UTC';
+
+      setDestName(resolvedName);
+      setDestAddress(resolvedAddr);
+      setDestPlaceId(resolvedPlaceId);
+      setDestLatLng(resolvedLatLng);
+      setSelectedDestination(chosen);
+
+      await triggerSearchWithResolved(
+        resolvedName,
+        resolvedAddr,
+        resolvedLatLng,
+        resolvedPlaceId,
+        resolvedCountryCode,
+        resolvedTimezone,
+        force,
+        forceWeather
+      );
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      console.error('[FREE_TEXT_RESOLVE_ERROR]', err);
       setSearchError(
         language === 'ko'
-          ? '분석할 지역을 검색 결과에서 선택해 주세요.'
-          : 'Please select the region to analyze from the search results.'
+          ? `“${query}” 지역 정보를 확인하는 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.`
+          : `Failed to resolve "${query}". Please try again shortly.`
       );
+      setAnalysisStage('error');
       setIsAnalyzing(false);
     }
   };
@@ -1384,7 +1657,8 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
       displayName: dispName,
       secondaryText: address || '',
       names: { ko: item.nameKo, en: item.nameEn },
-      countryCode: item.placeId.startsWith('kr') ? 'KR' : item.placeId.startsWith('jp') ? 'JP' : 'FR',
+      countryCode: item.countryCode,
+      timezoneId: item.timezoneId,
       location: { latitude: item.lat, longitude: item.lng }
     };
     setSelectedDestination(searchItem);
@@ -1458,15 +1732,19 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
             address={destAddress}
             placeId={destPlaceId}
             onChange={(name, addr, latLng, pId, item) => {
+              const normalizedLatLng = latLng || extractLatLng(item);
               setDestName(name);
-              setDestAddress(addr || '');
-              setDestLatLng(latLng);
-              setDestPlaceId(pId || '');
+              setDestAddress(addr || item?.secondaryText || '');
+              setDestLatLng(normalizedLatLng);
+              setDestPlaceId(pId || item?.destinationId || item?.externalId || '');
               setSelectedDestination(item || null);
               setAmbiguousCandidates(null);
               setSearchResult(null);
               setSearchError(null);
               setValidationErrors(prev => ({ ...prev, destName: false }));
+            }}
+            onSubmit={(query) => {
+              handleSearch(false, false, query);
             }}
             placeholder={language === 'ko' ? '방문 도시, 지역 또는 섬 입력 (예: 전주, 도쿄, 제주도, 보라카이)' : 'Search city, island or region (e.g. Jeonju, Tokyo, Boracay)'}
             language={language}
@@ -1570,7 +1848,8 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
         {(() => {
           const isResolving = selectedDestination?.isResolving;
           const isResolveError = selectedDestination?.isResolveError;
-          const isDisabled = isAnalyzing || !selectedDestination || isResolving;
+          const hasInput = destName.trim().length > 0;
+          const isDisabled = isAnalyzing || (!selectedDestination && !hasInput) || isResolving;
 
           let btnText = '';
           if (isAnalyzing) {
@@ -1609,10 +1888,10 @@ export default function ExploreTab({ onSelectDestination, language = 'ko', isDar
             btnText = language === 'ko' ? '여행 정보를 준비하고 있어요...' : 'Preparing travel information...';
           } else if (isResolveError) {
             btnText = language === 'ko' ? '위치 정보를 가져오지 못했습니다. 다시 선택해 주세요' : 'Failed to resolve location. Please select again';
-          } else if (selectedDestination) {
+          } else if (selectedDestination || hasInput) {
             btnText = txt.search_btn;
           } else {
-            btnText = language === 'ko' ? '목적지를 검색 결과에서 선택해 주세요' : 'Please select a destination from search results';
+            btnText = language === 'ko' ? '방문할 도시나 지역을 입력해 주세요' : 'Please enter a destination';
           }
 
           return (
