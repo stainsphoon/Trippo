@@ -21,9 +21,20 @@ import { auth } from './lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { isDeepEqual } from './utils/deepEqual';
 
+const DEV_GUEST_USER = {
+  uid: 'dev-guest-user',
+  displayName: 'Preview Guest',
+  email: 'guest@local.dev',
+  photoURL: null,
+} as unknown as User;
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('explore'); // Initial active tab is 'explore' (조회)
   const [user, setUser] = useState<User | null | undefined>(undefined); // undefined means loading
+  const [isDevGuest, setIsDevGuest] = useState<boolean>(() => {
+    if (!import.meta.env.DEV || typeof window === 'undefined') return false;
+    return sessionStorage.getItem('trippo_dev_guest') === 'true';
+  });
 
   // Journey Pass Printing Signature Transition States
   const [activeJourneyPassData, setActiveJourneyPassData] = useState<JourneyPassData | null>(null);
@@ -40,6 +51,15 @@ export default function App() {
     });
     return () => unsubscribe();
   }, []);
+
+  const handleDevGuestLogin = () => {
+    if (!import.meta.env.DEV) return;
+    sessionStorage.setItem('trippo_dev_guest', 'true');
+    setIsDevGuest(true);
+  };
+
+  const activeUser: User | null | undefined =
+    user !== null ? user : (import.meta.env.DEV && isDevGuest ? DEV_GUEST_USER : null);
 
   const handleSetActiveTab = (tab: string) => {
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
@@ -544,7 +564,7 @@ export default function App() {
     handleSetActiveTab('plan');
   };
 
-  if (user === undefined) {
+  if (activeUser === undefined) {
     return (
       <div className={`w-full h-screen flex flex-col items-center justify-center ${isDarkMode ? 'dark bg-app-bg' : 'bg-gray-50'}`}>
         <div className="w-10 h-10 border-4 border-gray-200 dark:border-gray-700 border-t-blue-500 rounded-full animate-spin"></div>
@@ -552,8 +572,14 @@ export default function App() {
     );
   }
 
-  if (user === null) {
-    return <LoginScreen onLogin={() => {}} language={language} />;
+  if (activeUser === null) {
+    return (
+      <LoginScreen
+        onLogin={() => {}}
+        onDevGuestLogin={import.meta.env.DEV ? handleDevGuestLogin : undefined}
+        language={language}
+      />
+    );
   }
 
   return (

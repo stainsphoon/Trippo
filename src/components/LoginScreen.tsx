@@ -5,10 +5,11 @@ import { Language } from '../utils/translations';
 
 interface LoginScreenProps {
   onLogin: () => void;
+  onDevGuestLogin?: () => void;
   language: Language;
 }
 
-export default function LoginScreen({ onLogin, language }: LoginScreenProps) {
+export default function LoginScreen({ onLogin, onDevGuestLogin, language }: LoginScreenProps) {
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -124,6 +125,17 @@ export default function LoginScreen({ onLogin, language }: LoginScreenProps) {
             </div>
             <span>{language === 'ko' ? 'Apple로 시작하기' : 'Continue with Apple'}</span>
           </button>
+
+          {import.meta.env.DEV && onDevGuestLogin && (
+            <button
+              type="button"
+              onClick={onDevGuestLogin}
+              disabled={isLoading !== null}
+              className="w-full h-[46px] mt-2 border border-dashed border-blue-300 dark:border-blue-700 bg-blue-50/60 dark:bg-blue-950/30 hover:bg-blue-100/70 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-300 rounded-xl font-sans font-medium text-[13px] flex items-center justify-center transition-all active:scale-[0.98]"
+            >
+              {language === 'ko' ? '게스트로 미리보기 (개발 전용)' : 'Continue as Guest (Dev Only)'}
+            </button>
+          )}
         </div>
 
         {errorMsg && (
